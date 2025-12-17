@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Echo Point</title>
+
+<!-- TensorFlow JS -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #e8f5e9;
+  text-align: center;
+  padding: 20px;
+  margin: 0;
+}
+
+h1 {
+  color: #2e7d32;
+}
+
+.container {
+  max-width: 900px;
+  margin: auto;
+}
+
+.card {
+  background: white;
+  padding: 20px;
+  margin: 15px 0;
+  border-radius: 10px;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.points {
+  font-size: 42px;
+  color: #2e7d32;
+  font-weight: bold;
+}
+
+video {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  border-radius: 10px;
+  background: black;
+}
+
+button {
+  padding: 12px 15px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  margin: 8px 5px;
+  font-size: 16px;
+}
+
+.scan {
+  background: #4caf50;
+  color: white;
+}
+
+.redeem {
+  background: #ff9800;
+  color: white;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  border-bottom: 1px solid #ddd;
+  padding: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🌱 Echo Point</h1>
+
+<div class="container">
+
+  <!-- POINT -->
+  <div class="card">
+    <p>Total Poin</p>
+    <div class="points" id="points">0</div>
+    <p>Hasil Scan: <b id="result">-</b></p>
+  </div>
+
+  <!-- CAMERA -->
+  <div class="card">
+    <h3>📷 Scan Sampah</h3>
+
+    <!-- PENTING: playsinline WAJIB untuk iPhone -->
+    <video id="camera" autoplay playsinline></video><br>
+
+    <button class="scan" onclick="startCamera()">Aktifkan Kamera</button>
+    <button class="scan" onclick="scan()">Scan Sampah</button>
+  </div>
+
+  <!-- JENIS SAMPAH -->
+  <div class="card">
+    <h3>♻️ Jenis Sampah & Poin</h3>
+    <table>
+      <tr><th>Sampah</th><th>Poin</th></tr>
+      <tr><td>Plastik</td><td>+10</td></tr>
+      <tr><td>Kertas</td><td>+8</td></tr>
+      <tr><td>Kaleng</td><td>+15</td></tr>
+      <tr><td>Organik</td><td>+5</td></tr>
+    </table>
+  </div>
+
+  <!-- MENU KANTIN -->
+  <div class="card">
+    <h3>🍽 Menu Kantin</h3>
+    <table>
+      <tr><th>Menu</th><th>Poin</th><th>Aksi</th></tr>
+      <tr>
+        <td>Nasi Goreng</td>
+        <td>30</td>
+        <td><button class="redeem" onclick="redeem(30)">Tukar</button></td>
+      </tr>
+      <tr>
+        <td>Es Teh</td>
+        <td>10</td>
+        <td><button class="redeem" onclick="redeem(10)">Tukar</button></td>
+      </tr>
+      <tr>
+        <td>Ayam Geprek</td>
+        <td>40</td>
+        <td><button class="redeem" onclick="redeem(40)">Tukar</button></td>
+      </tr>
+    </table>
+  </div>
+
+</div>
+
+<script>
+let points = 0;
+let model;
+let cameraStarted = false;
+
+// Load AI model
+async function loadModel() {
+  model = await mobilenet.load();
+}
+loadModel();
+
+// START CAMERA (WAJIB lewat klik user di HP)
+function startCamera() {
+  const video = document.getElementById("camera");
+
+  if (cameraStarted) return;
+
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "environment" } },
+    audio: false
+  })
+  .then(stream => {
+    video.srcObject = stream;
+    cameraStarted = true;
+  })
+  .catch(err => {
+    alert("Gagal mengakses kamera: " + err.message);
+  });
+}
+
+// SCAN SAMPAH
+async function scan() {
+  if (!cameraStarted) {
+    alert("Aktifkan kamera dulu!");
+    return;
+  }
+
+  if (!model) {
+    alert("Model AI belum siap");
+    return;
+  }
+
+  const video = document.getElementById("camera");
+  const predictions = await model.classify(video);
+
+  const label = predictions[0].className.toLowerCase();
+  let poin = 0;
+  let jenis = "Tidak dikenali";
+
+  if (label.includes("bottle") || label.includes("plastic")) {
+    jenis = "Plastik";
+    poin = 10;
+  } else if (label.includes("paper") || label.includes("book")) {
+    jenis = "Kertas";
+    poin = 8;
+  } else if (label.includes("can") || label.includes("metal")) {
+    jenis = "Kaleng";
+    poin = 15;
+  } else if (label.includes("food")) {
+    jenis = "Organik";
+    poin = 5;
+  }
+
+  points += poin;
+  document.getElementById("points").innerText = points;
+  document.getElementById("result").innerText = `${jenis} (+${poin})`;
+}
+
+// REDEEM
+function redeem(cost) {
+  if (points >= cost) {
+    points -= cost;
+    document.getElementById("points").innerText = points;
+    alert("Berhasil ditukar di kantin 🍽");
+  } else {
+    alert("Poin tidak cukup ❌");
+  }
+}
+</script>
+
+</body>
+</html>
